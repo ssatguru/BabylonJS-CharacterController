@@ -477,7 +477,15 @@ function setControls()
       cc.moveToStop()
     } else
     {
-      cc.moveTo(box4, { onComplete: () => { cc.moveToStop(); toggleClass(e, null); console.log("moveTo complete"); mvt = !mvt; } });
+      cc.moveTo(box4, { 
+        arrivalDistance:2,
+        resumeDistance:2.5,
+        onComplete: () => { 
+          cc.moveToStop(); 
+          toggleClass(e, null); 
+          console.log("moveTo complete"); 
+          mvt = !mvt; } 
+      });
     }
     mvt = !mvt;
     toggleClass(e, null);
@@ -492,7 +500,16 @@ function setControls()
     } else
     {
       console.log("turning");
-      cc.turnTo(box, { onComplete: () => { cc.turnToStop(); toggleClass(e, null); console.log("turning complete"); tnt = !tnt; } });
+      cc.turnTo(box, { 
+          angularTolerance : 2,
+          resumeTolerance : 4,
+          onComplete: () => { 
+            cc.turnToStop(); 
+            toggleClass(e, null); 
+            console.log("turning complete"); 
+            tnt = !tnt; } 
+          }
+      );
     }
     tnt = !tnt;
     toggleClass(e, null);

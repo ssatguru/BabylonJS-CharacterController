@@ -1,6 +1,9 @@
 # 0.5.2
+## 11/28/2026 
+- Added options "resumeDistance" and "resumeTolerance" to moveTo and turnTo. This is to avoid stuttering when avatar was continuosly following a target TransformNode. Avatar would reach the target , go into idle but becuase the target keeps moving, in the next frame Avatar would be behind and would immdiately start walking  again. Now it will only follow if it is behind by the resume distance whihch should noramlly be more than the arrivalDistance. See `docs/moveto-follow-jitter.md` for discussion on this.
+
 ## 11/27/2026 
-- fixed issue with moveTo and turnTo wherein if the Avatar was already within the arrival dist or angle of the target node then it would just stop and will not follow the target node if it moved
+- fixed issue with moveTo and turnTo wherein if the Avatar was already within the arrival dist or angle of the target node when the moveTo or turnTo methods were invoked then it would just stop and will not follow the target node later on if it moved
 
 ## 11/22/2026
 - upgraded babylonjs from 8.56.2 to 9.37.1

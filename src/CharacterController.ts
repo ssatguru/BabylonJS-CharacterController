@@ -2902,7 +2902,8 @@ export class CharacterController {
 
         // 2. Extract and clamp options
         const fast = options?.fast ?? false;
-        const angularTolerance = clampPositive(options?.angularTolerance ?? 0.035, 0.035);
+        const angularTolerance = clampPositive(options?.angularTolerance ?? 2, 2);
+        const resumeTolerance = clampPositive(options?.resumeTolerance ?? angularTolerance*1.25, 2.5);
         const onComplete = options?.onComplete ?? null;
 
         // 3. Cancel previous turnTo (clear state without calling idle)
@@ -2959,7 +2960,11 @@ export class CharacterController {
 
         // 8. Activate
         this._turnToFast = fast;
-        this._turnToAngularTolerance = angularTolerance;
+
+        //convert to degrees
+        this._turnToAngularTolerance = angularTolerance*Math.PI/180;
+        this._resumeTolerance = resumeTolerance**Math.PI/180;
+
         this._turnToOnComplete = onComplete;
         this._turnToCompleteFired = false;
         this.moveToStop();
@@ -2999,6 +3004,7 @@ export class CharacterController {
     private _moveToNode: TransformNode | null = null;
     private _moveToRun: boolean = false;
     private _moveToArrivalDist: number = 0.5;
+    private _resumeDistance: number = 0.75;
     private _moveToObstructionThreshold: number = 0.001;
     private _moveToObstructionCount: number = 0;
     private _moveToActive: boolean = false;
@@ -3013,7 +3019,8 @@ export class CharacterController {
     private _turnToAngle: number | null = null;
     private _turnToTargetAngle: number | null = null;
     private _turnToFast: boolean = false;
-    private _turnToAngularTolerance: number = 0.035;
+    private _turnToAngularTolerance: number = 2*Math.PI/180;
+    private _resumeTolerance:number = 2.5*Math.PI/180;
     private _turnToActive: boolean = false;
     private _turnToSaveMode:number;
     private _turnToOnComplete: (() => void) | null = null;
@@ -3058,6 +3065,7 @@ export class CharacterController {
     /**
      * Per-frame moveTo logic. Calls public walk/run/idle methods.
      */
+    private _inArrivalZoneAlready:boolean = false;
     private _navUpdateMoveTo(): void {
         // 1. Handle disposed node
         if (this._moveToNode != null) {
@@ -3076,9 +3084,17 @@ export class CharacterController {
         const charPos = this._avatar.position;
         const dist = horizontalDistance(charPos, this._moveToTarget);
 
+        let inArrivalZone:boolean = false;
+        if (this._inArrivalZoneAlready){
+            inArrivalZone = isWithinArrival(dist, this._resumeDistance);
+        }else{
+            inArrivalZone = isWithinArrival(dist, this._moveToArrivalDist);
+        }
+
         // 3. Check arrival
-        if (isWithinArrival(dist, this._moveToArrivalDist)) {
+        if (inArrivalZone) {
             if (this._moveToNode != null) {
+                this._inArrivalZoneAlready = true;
                 // Following a node: idle but remain active (will resume when node moves)
                 this.idle();
                 this._moveToLastPos = null;
@@ -3095,6 +3111,7 @@ export class CharacterController {
             }
             return;
         }
+        this._inArrivalZoneAlready = false;
 
         // Reset the complete-fired flag when character leaves arrival zone (movement resumes)
         this._moveToCompleteFired = false;
@@ -3131,6 +3148,7 @@ export class CharacterController {
     /**
      * Per-frame turnTo logic. Calls public turnLeft/turnRight/idle methods.
      */
+    private _inAngularZoneAlready:boolean = false;
     private _navUpdateTurnTo(): void {
         // 1. Handle disposed node
         if (this._turnToNode != null) {
@@ -3153,9 +3171,17 @@ export class CharacterController {
         const currentY = this._getAvatarRotationY();
         const delta = shortestArcDelta(currentY, this._turnToTargetAngle);
 
+        let inArrivalZone:boolean = false;
+        if (this._inAngularZoneAlready){
+            inArrivalZone = isWithinAngularTolerance(delta, this._resumeTolerance);
+        }else{
+            inArrivalZone = isWithinAngularTolerance(delta, this._turnToAngularTolerance);
+        }
+
         // 4. Check angular tolerance
-        if (isWithinAngularTolerance(delta, this._turnToAngularTolerance)) {
+        if (inArrivalZone) {
             if (this._turnToNode != null) {
+                this._inAngularZoneAlready = true;
                 // Node tracking: stop turning, remain active (will resume when node moves)
                 this.idle();
                 if (this._turnToOnComplete && !this._turnToCompleteFired) {
@@ -3170,7 +3196,7 @@ export class CharacterController {
             }
             return;
         }
-
+        this._inAngularZoneAlready = false;
         // Reset the complete-fired flag when character leaves angular tolerance (rotation resumes)
         this._turnToCompleteFired = false;
 
@@ -3204,6 +3230,7 @@ export class CharacterController {
         // 1. Extract and clamp options
         const run = options?.run ?? false;
         const arrivalDist = clampPositive(options?.arrivalDistance ?? 0.5, 0.5);
+        const resumeDist = clampPositive(options?.resumeDistance ?? arrivalDist*1.25, 0.625);
         const obstructionThreshold = clampPositive(options?.obstructionThreshold ?? 0.001, 0.001);
         const onComplete = options?.onComplete ?? null;
 
@@ -3231,6 +3258,7 @@ export class CharacterController {
         this._moveToNode = targetNode;
         this._moveToRun = run;
         this._moveToArrivalDist = arrivalDist;
+        this._resumeDistance = resumeDist;
         this._moveToObstructionThreshold = obstructionThreshold;
         this._moveToObstructionCount = 0;
         //if already active we donot want to save mode again
@@ -3950,6 +3978,7 @@ export class CCSettings {
 export interface MoveToOptions {
     run?: boolean;
     arrivalDistance?: number;
+    resumeDistance?: number;
     obstructionThreshold?: number;
     onComplete?: () => void;
 }
@@ -3957,5 +3986,6 @@ export interface MoveToOptions {
 export interface TurnToOptions {
     fast?: boolean;
     angularTolerance?: number;
+    resumeTolerance?:number;
     onComplete?: () => void;
 }

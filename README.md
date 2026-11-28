@@ -850,7 +850,7 @@ Moves the character toward a target position or follows a TransformNode.
 ```
 cc.moveTo(target);
 cc.moveTo(target, { run: true });
-cc.moveTo(target, { arrivalDistance: 1.0, obstructionThreshold: 0.01 });
+cc.moveTo(target, { arrivalDistance: 1.0, resumeDistance: 1.25, obstructionThreshold: 0.01 });
 cc.moveTo(target, { onComplete: () => console.log("Arrived!") });
 ```
 
@@ -861,12 +861,13 @@ cc.moveTo(target, { onComplete: () => console.log("Arrived!") });
 | `target` | `Vector3 \| TransformNode` | World-space position to move toward, or a TransformNode to follow continuously |
 | `options.run` | `boolean` | Use run speed instead of walk. **Default: `false`** |
 | `options.arrivalDistance` | `number` | Distance from target at which the character stops (world units). **Default: `0.5`** |
-| `options.obstructionThreshold` | `number` | Minimum distance the character must move per frame to be considered making progress. If movement is below this for 3 consecutive frames, navigation stops. **Default: `0.001`** |
+| `options.resumeDistance` | `number` | Distance from target at which the character resume following target node (world units). **Default: `arrivalDistance*1.25`** . It should be greater than `arrivalDistance` to avoid stutters. |
+| `options.obstructionThreshold` | `number` | Minimum distance the character must move per frame to be considered making progress. If movement is below this for 3 consecutive frames, navigation stops. **Default: `0.001`** . |
 | `options.onComplete` | `() => void` | Callback invoked when the character arrives at the target. For node-follow mode, fires each time the character reaches the node. Not called on cancellation (keyboard, manual command, or explicit stop). **Default: `undefined`** |
 
 **Behavior:**
 - If target is a `Vector3`: character moves to that position and stops
-- If target is a `TransformNode`: character follows the node continuously — idles when within arrival distance, resumes when node moves away
+- If target is a `TransformNode`: character follows the node continuously — idles when within arrival distance, resumes when target node moves away by "resumeDistance".
 - If the TransformNode is disposed during follow, navigation stops automatically
 - If already within arrival distance when called, `idle()` is called immediately
 - Invalid parameter values (≤ 0) are silently replaced with defaults
@@ -886,8 +887,8 @@ Rotates the character toward a target direction.
 ```
 cc.turnTo(targetPosition);                    // face a world position
 cc.turnTo(targetNode);                        // track a TransformNode
-cc.turnTo(Math.PI / 2);                       // rotate 90° to the right (positive = right)
-cc.turnTo(-Math.PI / 4);                      // rotate 45° to the left (negative = left)
+cc.turnTo(90);                                // rotate 90° to the right (positive = right)
+cc.turnTo(-45;                                // rotate 45° to the left (negative = left)
 cc.turnTo(targetPosition, { fast: true });    // use fast turn speed
 cc.turnTo(targetNode, { angularTolerance: 0.1 });
 cc.turnTo(Math.PI, { onComplete: () => console.log("Turn complete") });
@@ -899,12 +900,13 @@ cc.turnTo(Math.PI, { onComplete: () => console.log("Turn complete") });
 |-----------|------|-------------|
 | `target` | `Vector3 \| TransformNode \| number` | A world position to face, a TransformNode to track, or an angle in radians to rotate by (positive = right, negative = left) |
 | `options.fast` | `boolean` | Use fast turn speed instead of normal. **Default: `false`** |
-| `options.angularTolerance` | `number` | Angular threshold (radians) at which rotation is considered complete. **Default: `0.035` (~2°)** |
+| `options.angularTolerance` | `number` | Angular threshold (degress) at which rotation is considered complete. **Default: `2°`** |
+| `options.resumeTolerance` | `number` | Angular threshold (degress) at which rotation resumes following target TransformNode. **Default: `angularTolerance*2`** |
 | `options.onComplete` | `() => void` | Callback invoked when the character finishes rotating to the target. For node-tracking mode, fires each time the character faces the node. Not called on cancellation (keyboard, manual command, or explicit stop). **Default: `undefined`** |
 
 **Behavior:**
 - If target is a `Vector3`: character rotates to face that position, then stops
-- If target is a `TransformNode`: character continuously tracks the node — holds when facing it, resumes when node moves
+- If target is a `TransformNode`: character continuously tracks the node — holds when facing it, resumes when node moves so much that the angle difference is more than "resumeTolerance".
 - If target is a `number`: character rotates by that angle relative to current facing (positive = right, negative = left), then stops
 - If target is `null` or `undefined`: the call is ignored
 - If target is `0`: `idle()` is called immediately without rotation

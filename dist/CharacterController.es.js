@@ -2249,6 +2249,7 @@ var CharacterController = (function () {
         this._moveToNode = null;
         this._moveToRun = false;
         this._moveToArrivalDist = 0.5;
+        this._resumeDistance = 0.75;
         this._moveToObstructionThreshold = 0.001;
         this._moveToObstructionCount = 0;
         this._moveToActive = false;
@@ -2260,11 +2261,14 @@ var CharacterController = (function () {
         this._turnToAngle = null;
         this._turnToTargetAngle = null;
         this._turnToFast = false;
-        this._turnToAngularTolerance = 0.035;
+        this._turnToAngularTolerance = 2 * Math.PI / 180;
+        this._resumeTolerance = 2.5 * Math.PI / 180;
         this._turnToActive = false;
         this._turnToOnComplete = null;
         this._turnToCompleteFired = false;
         this._navRenderer = null;
+        this._inArrivalZoneAlready = false;
+        this._inAngularZoneAlready = false;
         this._ellipsoid = null;
         this._hasAnims = false;
         this._hasCam = true;
@@ -4294,14 +4298,15 @@ var CharacterController = (function () {
         this._act.reset();
     };
     CharacterController.prototype.turnTo = function (target, options) {
-        var _a, _b, _c;
+        var _a, _b, _c, _d;
         if (this._act._jump)
             return;
         if (target == null)
             return;
         var fast = (_a = options === null || options === void 0 ? void 0 : options.fast) !== null && _a !== void 0 ? _a : false;
-        var angularTolerance = clampPositive((_b = options === null || options === void 0 ? void 0 : options.angularTolerance) !== null && _b !== void 0 ? _b : 0.035, 0.035);
-        var onComplete = (_c = options === null || options === void 0 ? void 0 : options.onComplete) !== null && _c !== void 0 ? _c : null;
+        var angularTolerance = clampPositive((_b = options === null || options === void 0 ? void 0 : options.angularTolerance) !== null && _b !== void 0 ? _b : 2, 2);
+        var resumeTolerance = clampPositive((_c = options === null || options === void 0 ? void 0 : options.resumeTolerance) !== null && _c !== void 0 ? _c : angularTolerance * 1.25, 2.5);
+        var onComplete = (_d = options === null || options === void 0 ? void 0 : options.onComplete) !== null && _d !== void 0 ? _d : null;
         this._turnToTarget = null;
         this._turnToNode = null;
         this._turnToAngle = null;
@@ -4332,7 +4337,8 @@ var CharacterController = (function () {
             this._turnToTargetAngle = directionAngle(charPos, target, this.isFaceForward(), this._isLHS_RHS);
         }
         this._turnToFast = fast;
-        this._turnToAngularTolerance = angularTolerance;
+        this._turnToAngularTolerance = angularTolerance * Math.PI / 180;
+        this._resumeTolerance = Math.pow(resumeTolerance, Math.PI) / 180;
         this._turnToOnComplete = onComplete;
         this._turnToCompleteFired = false;
         this.moveToStop();
@@ -4397,8 +4403,16 @@ var CharacterController = (function () {
             return;
         var charPos = this._avatar.position;
         var dist = horizontalDistance(charPos, this._moveToTarget);
-        if (isWithinArrival(dist, this._moveToArrivalDist)) {
+        var inArrivalZone = false;
+        if (this._inArrivalZoneAlready) {
+            inArrivalZone = isWithinArrival(dist, this._resumeDistance);
+        }
+        else {
+            inArrivalZone = isWithinArrival(dist, this._moveToArrivalDist);
+        }
+        if (inArrivalZone) {
             if (this._moveToNode != null) {
+                this._inArrivalZoneAlready = true;
                 this.idle();
                 this._moveToLastPos = null;
                 this._moveToObstructionCount = 0;
@@ -4415,6 +4429,7 @@ var CharacterController = (function () {
             }
             return;
         }
+        this._inArrivalZoneAlready = false;
         this._moveToCompleteFired = false;
         if (!this._turnToActive) {
             var targetAngle = directionAngle(charPos, this._moveToTarget, this.isFaceForward(), this._isLHS_RHS);
@@ -4455,8 +4470,16 @@ var CharacterController = (function () {
             return;
         var currentY = this._getAvatarRotationY();
         var delta = shortestArcDelta(currentY, this._turnToTargetAngle);
-        if (isWithinAngularTolerance(delta, this._turnToAngularTolerance)) {
+        var inArrivalZone = false;
+        if (this._inAngularZoneAlready) {
+            inArrivalZone = isWithinAngularTolerance(delta, this._resumeTolerance);
+        }
+        else {
+            inArrivalZone = isWithinAngularTolerance(delta, this._turnToAngularTolerance);
+        }
+        if (inArrivalZone) {
             if (this._turnToNode != null) {
+                this._inAngularZoneAlready = true;
                 this.idle();
                 if (this._turnToOnComplete && !this._turnToCompleteFired) {
                     this._turnToCompleteFired = true;
@@ -4471,6 +4494,7 @@ var CharacterController = (function () {
             }
             return;
         }
+        this._inAngularZoneAlready = false;
         this._turnToCompleteFired = false;
         if (delta > 0) {
             if (this._turnToFast) {
@@ -4490,13 +4514,14 @@ var CharacterController = (function () {
         }
     };
     CharacterController.prototype.moveTo = function (target, options) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c, _d, _e;
         if (this._act._jump)
             return;
         var run = (_a = options === null || options === void 0 ? void 0 : options.run) !== null && _a !== void 0 ? _a : false;
         var arrivalDist = clampPositive((_b = options === null || options === void 0 ? void 0 : options.arrivalDistance) !== null && _b !== void 0 ? _b : 0.5, 0.5);
-        var obstructionThreshold = clampPositive((_c = options === null || options === void 0 ? void 0 : options.obstructionThreshold) !== null && _c !== void 0 ? _c : 0.001, 0.001);
-        var onComplete = (_d = options === null || options === void 0 ? void 0 : options.onComplete) !== null && _d !== void 0 ? _d : null;
+        var resumeDist = clampPositive((_c = options === null || options === void 0 ? void 0 : options.resumeDistance) !== null && _c !== void 0 ? _c : arrivalDist * 1.25, 0.625);
+        var obstructionThreshold = clampPositive((_d = options === null || options === void 0 ? void 0 : options.obstructionThreshold) !== null && _d !== void 0 ? _d : 0.001, 0.001);
+        var onComplete = (_e = options === null || options === void 0 ? void 0 : options.onComplete) !== null && _e !== void 0 ? _e : null;
         var targetPos;
         var targetNode = null;
         if (target instanceof transformNode_namespaceObject.TransformNode) {
@@ -4514,6 +4539,7 @@ var CharacterController = (function () {
         this._moveToNode = targetNode;
         this._moveToRun = run;
         this._moveToArrivalDist = arrivalDist;
+        this._resumeDistance = resumeDist;
         this._moveToObstructionThreshold = obstructionThreshold;
         this._moveToObstructionCount = 0;
         if (!this._moveToActive) {

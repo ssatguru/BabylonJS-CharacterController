@@ -253,6 +253,7 @@ export declare class CharacterController {
     private _moveToNode;
     private _moveToRun;
     private _moveToArrivalDist;
+    private _resumeDistance;
     private _moveToObstructionThreshold;
     private _moveToObstructionCount;
     private _moveToActive;
@@ -266,6 +267,7 @@ export declare class CharacterController {
     private _turnToTargetAngle;
     private _turnToFast;
     private _turnToAngularTolerance;
+    private _resumeTolerance;
     private _turnToActive;
     private _turnToSaveMode;
     private _turnToOnComplete;
@@ -274,7 +276,9 @@ export declare class CharacterController {
     private _startNavRenderer;
     private _stopNavRenderer;
     private _navUpdate;
+    private _inArrivalZoneAlready;
     private _navUpdateMoveTo;
+    private _inAngularZoneAlready;
     private _navUpdateTurnTo;
     moveTo(target: Vector3 | TransformNode, options?: MoveToOptions): void;
     moveToStop(): void;
@@ -404,11 +408,13 @@ export declare class CCSettings {
 export interface MoveToOptions {
     run?: boolean;
     arrivalDistance?: number;
+    resumeDistance?: number;
     obstructionThreshold?: number;
     onComplete?: () => void;
 }
 export interface TurnToOptions {
     fast?: boolean;
     angularTolerance?: number;
+    resumeTolerance?: number;
     onComplete?: () => void;
 }
